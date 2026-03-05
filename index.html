@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Embed Discord</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-gray-100">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const CLIENT_ID = "1349919791443345501"; // Pegue no Discord Developer Portal
+    const REDIRECT_URI = window.location.origin + window.location.pathname;
+
+    function App() {
+      const [user, setUser] = useState(null);
+      const [accessToken, setAccessToken] = useState(null);
+
+      const [title, setTitle] = useState("🎫 Central de Atendimento");
+      const [description, setDescription] = useState("Clique no botão abaixo para abrir um ticket.");
+      const [color, setColor] = useState("#3b82f6");
+      const [footer, setFooter] = useState("Sistema Profissional");
+      const [fields, setFields] = useState([]);
+
+      // ================= LOGIN DISCORD =================
+      useEffect(() => {
+        const hash = window.location.hash;
+        if (hash) {
+          const params = new URLSearchParams(hash.replace("#", ""));
+          const token = params.get("access_token");
+          if (token) {
+            setAccessToken(token);
+            window.history.replaceState({}, document.title, REDIRECT_URI);
+            fetchUser(token);
+          }
+        }
+      }, []);
+
+      const login = () => {
+        const discordAuth = `https://discord.com/api/oauth2/authorize?client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(
+          REDIRECT_URI
+        )}&response_type=token&scope=identify`;
+        window.location.href = discordAuth;
+      };
+
+      const logout = () => {
+        setUser(null);
+        setAccessToken(null);
+      };
+
+      const fetchUser = async (token) => {
+        const res = await fetch("https://discord.com/api/users/@me", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        const data = await res.json();
+        setUser(data);
+      };
+
+      // ================= EMBED =================
+
+      const addField = () => {
+        setFields([...fields, { name: "Novo Campo", value: "Descrição do campo" }]);
+      };
+
+      const updateField = (index, key, value) => {
+        const updated = [...fields];
+        updated[index][key] = value;
+        setFields(updated);
+      };
+
+      const embedJSON = {
+        title,
+        description,
+        color: parseInt(color.replace("#", ""), 16),
+        footer: { text: footer },
+        fields,
+      };
+
+      const copyJSON = () => {
+        navigator.clipboard.writeText(JSON.stringify(embedJSON, null, 2));
+        alert("JSON copiado!");
+      };
+
+      if (!user) {
+        return (
+          <div className="min-h-screen flex items-center justify-center">
+            <div className="bg-white p-8 rounded-2xl shadow-xl text-center space-y-4">
+              <h1 className="text-2xl font-bold">Login com Discord</h1>
+              <button
+                onClick={login}
+                className="bg-indigo-600 text-white px-6 py-2 rounded-2xl"
+              >
+                Entrar com Discord
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen p-6 grid md:grid-cols-2 gap-6">
+          <div className="bg-white rounded-2xl shadow-xl p-6 space-y-4">
+            <div className="flex justify-between items-center">
+              <h2 className="text-2xl font-bold">⚙️ Editor de Embed</h2>
+              <div className="flex items-center gap-3">
+                <img
+                  src={`https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`}
+                  className="w-8 h-8 rounded-full"
+                />
+                <span>{user.username}</span>
+                <button onClick={logout} className="text-red-500 text-sm">Sair</button>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-sm">Título</label>
+              <input className="w-full border p-2 rounded" value={title} onChange={e => setTitle(e.target.value)} />
+            </div>
+
+            <div>
+              <label className="text-sm">Descrição</label>
+              <textarea className="w-full border p-2 rounded" value={description} onChange={e => setDescription(e.target.value)} />
+            </div>
+
+            <div>
+              <label className="text-sm">Cor</label>
+              <input type="color" value={color} onChange={e => setColor(e.target.value)} />
+            </div>
+
+            <div>
+              <label className="text-sm">Rodapé</label>
+              <input className="w-full border p-2 rounded" value={footer} onChange={e => setFooter(e.target.value)} />
+            </div>
+
+            <div>
+              <h3 className="font-semibold">Campos</h3>
+              {fields.map((field, index) => (
+                <div key={index} className="border p-2 rounded mt-2 space-y-1">
+                  <input
+                    className="w-full border p-1 rounded"
+                    value={field.name}
+                    onChange={e => updateField(index, "name", e.target.value)}
+                    placeholder="Nome do campo"
+                  />
+                  <input
+                    className="w-full border p-1 rounded"
+                    value={field.value}
+                    onChange={e => updateField(index, "value", e.target.value)}
+                    placeholder="Valor do campo"
+                  />
+                </div>
+              ))}
+              <button onClick={addField} className="mt-2 bg-blue-500 text-white px-3 py-1 rounded">+ Adicionar Campo</button>
+            </div>
+
+            <button onClick={copyJSON} className="w-full bg-green-500 text-white py-2 rounded-2xl">
+              Copiar JSON da Embed
+            </button>
+          </div>
+
+          <div className="bg-[#2b2d31] rounded-2xl shadow-xl p-6 text-white">
+            <div className="rounded-xl p-4" style={{ borderLeft: `6px solid ${color}` }}>
+              <h3 className="text-xl font-semibold">{title}</h3>
+              <p className="mt-2 text-gray-300 whitespace-pre-wrap">{description}</p>
+
+              {fields.map((field, index) => (
+                <div key={index} className="mt-3">
+                  <p className="font-semibold">{field.name}</p>
+                  <p className="text-gray-300">{field.value}</p>
+                </div>
+              ))}
+
+              <p className="text-xs text-gray-400 mt-4">{footer}</p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
